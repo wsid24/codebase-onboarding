@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react';
 import { Button, Group, SegmentedControl, Slider, Stack, Table, Text, UnstyledButton } from '@mantine/core';
 import InfoTip, { EXPLAIN } from './InfoTip';
 import { DEFAULT_WEIGHTS, normalizeWeights } from '../lib/risk';
-import { riskPoints, riskStep } from '../lib/format';
+import { riskPoints } from '../lib/format';
+import { riskStep, usePalette } from '../lib/theme';
 
 const WEIGHT_LABELS = [
   { key: 'complexity', label: 'Complexity', tip: EXPLAIN.complexity },
@@ -68,6 +69,7 @@ const COLUMNS = [
 ];
 
 export default function RiskPanel({ files, scores, selectedPath, onSelect, ...controls }) {
+  const palette = usePalette();
   const [sort, setSort] = useState({ key: 'rank', desc: false });
   const complexityField = controls.complexityMode === 'max' ? 'complexity_max' : 'complexity_sum';
 
@@ -112,19 +114,19 @@ export default function RiskPanel({ files, scores, selectedPath, onSelect, ...co
           <Table.Tbody>
             {rows.map((f) => {
               const score = scores.get(f.path);
-              const step = riskStep(score.risk_score);
+              const step = riskStep(score.risk_score, palette);
               return (
                 <Table.Tr
                   key={f.path}
                   onClick={() => onSelect(f.path, true)}
-                  bg={f.path === selectedPath ? 'blue.0' : undefined}
+                  bg={f.path === selectedPath ? 'var(--mantine-color-blue-light)' : undefined}
                   style={{ cursor: 'pointer', fontVariantNumeric: 'tabular-nums' }}
                 >
                   <Table.Td>{score.risk_rank}</Table.Td>
                   <Table.Td style={{ wordBreak: 'break-all' }}>{f.path}</Table.Td>
                   <Table.Td ta="right">
                     <Group gap={6} justify="flex-end" wrap="nowrap">
-                      <span style={{ width: 10, height: 10, borderRadius: 2, background: step.fill, border: '1px solid rgba(11,11,11,0.2)' }} />
+                      <span style={{ width: 10, height: 10, borderRadius: 2, background: step.fill, border: `1px solid ${palette.swatchBorder}` }} />
                       {riskPoints(score.risk_score)}
                     </Group>
                   </Table.Td>

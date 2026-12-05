@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Codebase Onboarding Platform</title>
+    <script>
+      // Apply the saved light/dark choice before the page draws, so it does not flash.
+      try {
+        var saved = localStorage.getItem('mantine-color-scheme-value');
+        document.documentElement.setAttribute('data-mantine-color-scheme', saved === 'dark' ? 'dark' : 'light');
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

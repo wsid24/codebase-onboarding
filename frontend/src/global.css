@@ -1,0 +1,22 @@
+/* Page-wide styles that change with light / dark mode. */
+
+:root {
+  --app-page-bg: #f5f6fb; /* very light grey with a hint of the indigo brand colour */
+  --app-header-bg: linear-gradient(120deg, #364fc7 0%, #3b5bdb 55%, #1c7ed6 100%);
+  --app-hero-bg: linear-gradient(180deg, #eef1ff 0%, rgba(245, 246, 251, 0) 100%);
+}
+
+:root[data-mantine-color-scheme='dark'] {
+  --app-page-bg: #1a1b1f;
+  --app-header-bg: linear-gradient(120deg, #1f2a6b 0%, #26358a 55%, #1b4f8a 100%);
+  --app-hero-bg: linear-gradient(180deg, rgba(76, 110, 245, 0.12) 0%, rgba(26, 27, 31, 0) 100%);
+}
+
+/* A card that reacts when the mouse is over it (used for clickable cards). */
+.app-hover-card {
+  transition: box-shadow 120ms ease, border-color 120ms ease;
+}
+.app-hover-card:hover {
+  box-shadow: var(--mantine-shadow-md);
+  border-color: var(--mantine-color-indigo-4);
+}

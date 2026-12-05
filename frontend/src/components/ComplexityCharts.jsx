@@ -4,11 +4,11 @@ import { useMemo } from 'react';
 import { BarChart } from '@mantine/charts';
 import { Anchor, Stack, Table, Text } from '@mantine/core';
 import InfoTip, { EXPLAIN } from './InfoTip';
-import { CHART_COLOR, COMPLEXITY_GRADES, fileName, formatNumber, githubUrl, makeLabeler } from '../lib/format';
-
-const GRID = { stroke: '#e7e7e7', strokeDasharray: '0' };
+import { COMPLEXITY_GRADES, fileName, formatNumber, githubUrl, makeLabeler } from '../lib/format';
+import { usePalette } from '../lib/theme';
 
 export default function ComplexityCharts({ analysis, files, complexityMode, onSelect }) {
+  const palette = usePalette();
   const field = complexityMode === 'max' ? 'complexity_max' : 'complexity_sum';
 
   const topFiles = useMemo(() => {
@@ -45,17 +45,17 @@ export default function ComplexityCharts({ analysis, files, complexityMode, onSe
           data={topFiles}
           dataKey="file"
           orientation="vertical"
-          series={[{ name: 'complexity', label: 'Complexity', color: CHART_COLOR }]}
+          series={[{ name: 'complexity', label: 'Complexity', color: palette.chart }]}
           maxBarWidth={18}
           barProps={{ radius: [0, 4, 4, 0], isAnimationActive: false, onClick: (bar) => onSelect(bar.payload.path, true), style: { cursor: 'pointer' } }}
           withBarValueLabel
           valueFormatter={formatNumber}
-          valueLabelProps={{ position: 'right', fill: '#191919', fontSize: 12 }}
+          valueLabelProps={{ position: 'right', fill: palette.ink, fontSize: 12 }}
           withXAxis={false}
           gridAxis="none"
-          yAxisProps={{ width: 150, tickLine: false, axisLine: { stroke: '#c2c2c2' } }}
+          yAxisProps={{ width: 150, tickLine: false, axisLine: { stroke: palette.axis } }}
           barChartProps={{ margin: { right: 36 } }}
-          textColor="gray.7"
+          textColor={palette.inkSecondary}
           tooltipAnimationDuration={0}
         />
       </Stack>
@@ -70,18 +70,17 @@ export default function ComplexityCharts({ analysis, files, complexityMode, onSe
           h={200}
           data={grades}
           dataKey="level"
-          series={[{ name: 'functions', label: 'Functions', color: CHART_COLOR }]}
+          series={[{ name: 'functions', label: 'Functions', color: palette.chart }]}
           maxBarWidth={24}
           barProps={{ radius: [4, 4, 0, 0], isAnimationActive: false }}
           withBarValueLabel
           valueFormatter={formatNumber}
-          valueLabelProps={{ position: 'top', fill: '#191919', fontSize: 12 }}
+          valueLabelProps={{ position: 'top', fill: palette.ink, fontSize: 12 }}
           withYAxis={false}
           gridAxis="none"
-          xAxisProps={{ tickLine: false, axisLine: { stroke: '#c2c2c2' } }}
+          xAxisProps={{ tickLine: false, axisLine: { stroke: palette.axis } }}
           barChartProps={{ margin: { top: 20 } }}
-          gridProps={GRID}
-          textColor="gray.7"
+          textColor={palette.inkSecondary}
           tooltipAnimationDuration={0}
         />
       </Stack>
@@ -105,7 +104,7 @@ export default function ComplexityCharts({ analysis, files, complexityMode, onSe
                   </Anchor>
                 </Table.Td>
                 <Table.Td style={{ wordBreak: 'break-all' }}>
-                  <Anchor component="button" type="button" size="sm" c="dark" onClick={() => onSelect(fn.path, true)} ta="left">
+                  <Anchor component="button" type="button" size="sm" c="var(--mantine-color-text)" onClick={() => onSelect(fn.path, true)} ta="left">
                     {fileName(fn.path)}:{fn.start_line}
                   </Anchor>
                 </Table.Td>

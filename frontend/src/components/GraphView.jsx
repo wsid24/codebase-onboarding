@@ -3,9 +3,11 @@
 //   - an arrow A -> B means "A imports B"
 //   - clicking a file highlights the files it uses (blue) and the files that use it (orange)
 import { memo, useEffect, useMemo } from 'react';
+import { useComputedColorScheme } from '@mantine/core';
 import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import { NODE_HEIGHT, NODE_WIDTH, layoutGraph } from '../lib/layout';
-import { USED_BY_COLOR, USES_COLOR, makeLabeler, riskPoints, riskStep } from '../lib/format';
+import { makeLabeler, riskPoints } from '../lib/format';
+import { PALETTES, riskStep } from '../lib/theme';
 import classes from './GraphView.module.css';
 
 const FileNode = memo(function FileNode({ data }) {
@@ -31,9 +33,9 @@ const FileNode = memo(function FileNode({ data }) {
 });
 
 const nodeTypes = { file: FileNode };
-const EDGE_GREY = '#b4b4b4';
 
-function Flow({ files, edges, scores, selectedPath, onSelect, focus }) {
+function Flow({ files, edges, scores, selectedPath, onSelect, focus, scheme }) {
+  const palette = PALETTES[scheme];
   const { fitView, setCenter } = useReactFlow();
   const paths = useMemo(() => files.map((f) => f.path), [files]);
 
@@ -66,12 +68,12 @@ function Flow({ files, edges, scores, selectedPath, onSelect, focus }) {
     () =>
       files.map((file) => {
         const score = scores.get(file.path)?.risk_score ?? 0;
-        const step = riskStep(score);
-        let border = 'rgba(11, 11, 11, 0.28)';
+        const step = riskStep(score, palette);
+        let border = palette.nodeBorder;
         let borderWidth = 1;
-        if (file.path === selectedPath) [border, borderWidth] = ['#191919', 3];
-        else if (uses.has(file.path)) [border, borderWidth] = [USES_COLOR, 3];
-        else if (usedBy.has(file.path)) [border, borderWidth] = [USED_BY_COLOR, 3];
+        if (file.path === selectedPath) [border, borderWidth] = [palette.selectedBorder, 3];
+        else if (uses.has(file.path)) [border, borderWidth] = [palette.uses, 3];
+        else if (usedBy.has(file.path)) [border, borderWidth] = [palette.usedBy, 3];
         const related = file.path === selectedPath || uses.has(file.path) || usedBy.has(file.path);
         return {
           id: file.path,
@@ -89,18 +91,18 @@ function Flow({ files, edges, scores, selectedPath, onSelect, focus }) {
           },
         };
       }),
-    [files, scores, positions, direction, label, selectedPath, uses, usedBy],
+    [files, scores, positions, direction, label, selectedPath, uses, usedBy, palette],
   );
 
   const flowEdges = useMemo(
     () =>
       edges.map((e) => {
-        let color = EDGE_GREY;
+        let color = palette.edge;
         let width = 1;
         let opacity = 1;
         if (selectedPath) {
-          if (e.source === selectedPath) [color, width] = [USES_COLOR, 2];
-          else if (e.target === selectedPath) [color, width] = [USED_BY_COLOR, 2];
+          if (e.source === selectedPath) [color, width] = [palette.uses, 2];
+          else if (e.target === selectedPath) [color, width] = [palette.usedBy, 2];
           else opacity = 0.1;
         }
         return {
@@ -112,7 +114,7 @@ function Flow({ files, edges, scores, selectedPath, onSelect, focus }) {
           zIndex: width > 1 ? 1 : 0,
         };
       }),
-    [edges, selectedPath],
+    [edges, selectedPath, palette],
   );
 
   return (
@@ -129,26 +131,30 @@ function Flow({ files, edges, scores, selectedPath, onSelect, focus }) {
       minZoom={0.05}
       maxZoom={2}
       fitView
+      forceColorMode={scheme}
+      style={{ backgroundColor: palette.canvas }}
     >
-      <Background gap={16} color="#e7e7e7" />
+      <Background gap={16} color={palette.dots} bgColor={palette.canvas} />
       <Controls showInteractive={false} />
       <MiniMap
         pannable
         zoomable
         style={{ width: 150, height: 100 }}
         nodeColor={(n) => n.data.fill}
-        nodeStrokeColor="#9a9a9a"
-        maskColor="rgba(240, 240, 240, 0.6)"
+        bgColor={palette.canvas}
+        nodeStrokeColor={palette.minimapStroke}
+        maskColor={palette.minimapMask}
       />
     </ReactFlow>
   );
 }
 
 export default function GraphView(props) {
+  const scheme = useComputedColorScheme('light');
   return (
     <div className={classes.canvas}>
       <ReactFlowProvider>
-        <Flow {...props} />
+        <Flow {...props} scheme={scheme} />
       </ReactFlowProvider>
     </div>
   );

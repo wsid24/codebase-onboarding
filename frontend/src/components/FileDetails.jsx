@@ -1,7 +1,8 @@
 // Everything about one file: its risk and why, its functions, and what it uses / what uses it.
 import { Anchor, Badge, Button, Group, Progress, Stack, Table, Text, Title, Tooltip } from '@mantine/core';
 import InfoTip, { EXPLAIN } from './InfoTip';
-import { RISK_STEPS, USED_BY_COLOR, USES_COLOR, githubUrl, riskPoints, riskStep } from '../lib/format';
+import { githubUrl, riskPoints } from '../lib/format';
+import { riskStep, usePalette } from '../lib/theme';
 
 function Section({ title, children }) {
   return (
@@ -33,6 +34,7 @@ function FileList({ paths, onSelect, color }) {
 }
 
 export default function FileDetails({ file, analysis, score, weights, complexityMode, onSelect, totalFiles }) {
+  const palette = usePalette();
   if (!file) {
     const top = analysis.files[0];
     return (
@@ -54,7 +56,7 @@ export default function FileDetails({ file, analysis, score, weights, complexity
   const outsideNames = [...new Map(outside.map((i) => [i.external, i.external_kind])).entries()];
   const unmatched = file.imports.filter((i) => i.status === 'unresolved');
   const functions = [...file.functions].sort((a, b) => b.complexity - a.complexity);
-  const step = riskStep(score.risk_score);
+  const step = riskStep(score.risk_score, palette);
 
   const metrics = [
     {
@@ -88,7 +90,7 @@ export default function FileDetails({ file, analysis, score, weights, complexity
 
       <Section title={<>Risk score<InfoTip text={EXPLAIN.risk} /></>}>
         <Group gap="sm" align="center">
-          <span style={{ width: 16, height: 16, borderRadius: 4, background: step.fill, border: '1px solid rgba(11,11,11,0.2)' }} />
+          <span style={{ width: 16, height: 16, borderRadius: 4, background: step.fill, border: `1px solid ${palette.swatchBorder}` }} />
           <Text fw={600} size="xl">{riskPoints(score.risk_score)}</Text>
           <Text c="dimmed" size="sm">/ 100 · rank {score.risk_rank} of {totalFiles}</Text>
         </Group>
@@ -102,7 +104,7 @@ export default function FileDetails({ file, analysis, score, weights, complexity
                   <Text size="sm">{m.label}<InfoTip text={m.tip} /></Text>
                   <Text size="sm" c="dimmed">{m.value} · adds {points}</Text>
                 </Group>
-                <Progress value={normalized * 100} color="blue.6" bg="blue.0" size="sm" aria-label={`${m.label}: ${Math.round(normalized * 100)} of 100`} />
+                <Progress value={normalized * 100} color={palette.chart} bg="var(--mantine-color-blue-light)" size="sm" aria-label={`${m.label}: ${Math.round(normalized * 100)} of 100`} />
               </div>
             );
           })}
@@ -145,10 +147,10 @@ export default function FileDetails({ file, analysis, score, weights, complexity
       </Section>
 
       <Section title={`Uses ${uses.length} project files`}>
-        <FileList paths={uses} onSelect={onSelect} color={USES_COLOR} />
+        <FileList paths={uses} onSelect={onSelect} color={palette.uses} />
       </Section>
       <Section title={`Used by ${usedBy.length} project files`}>
-        <FileList paths={usedBy} onSelect={onSelect} color={USED_BY_COLOR} />
+        <FileList paths={usedBy} onSelect={onSelect} color={palette.usedBy} />
       </Section>
 
       <Section title={`Outside packages (${outsideNames.length})`}>
@@ -175,7 +177,6 @@ export default function FileDetails({ file, analysis, score, weights, complexity
         </Section>
       )}
 
-      <Text size="xs" c="dimmed">Risk colours: {RISK_STEPS.map((s) => `${s.min}-${s.max}`).join(', ')} (light to dark).</Text>
     </Stack>
   );
 }

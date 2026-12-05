@@ -109,6 +109,7 @@ Cyclomatic complexity = 1 + decision points (`if`, `elif`, loops, `except`/`catc
    - **Complexity:** the most complex files, how complex the functions are (A-F levels), the most complex functions.
    - **Project:** what was scanned, circular dependency groups, outside packages, files that could not be read.
 4. **Recent analyses** on the start page open saved results instantly, also without internet.
+5. The moon / sun button in the top-right corner switches between light and dark mode (remembered in the browser).
 
 ## The API (Node.js, port 4000)
 
@@ -139,6 +140,6 @@ The analyzer's auto-generated API docs are at http://127.0.0.1:8000/docs.
 ```
 backend/     Node.js + Express API (ingestion, jobs, results)
 analyzer/    Python + FastAPI analysis service (parsing, graph, metrics, risk)
-frontend/    React + Vite + Mantine website (React Flow map, dagre layout, Mantine charts)
+frontend/    React + Vite + Mantine website (React Flow map, dagre layout, Mantine charts, Tabler icons)
 scripts/     Cross-platform helper scripts (setup, run Python, analyse from the terminal)
 ```

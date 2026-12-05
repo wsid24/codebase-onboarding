@@ -1,10 +1,23 @@
 // Home page: paste a GitHub link, follow the live progress, or open a saved analysis.
 import { useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, Checkbox, Container, Group, Loader, Stack, Stepper, Table, Text, TextInput, Title } from '@mantine/core';
+import {
+  Alert, Badge, Box, Button, Card, Checkbox, Container, Group, Loader, SimpleGrid, Stack, Stepper, Text, TextInput, ThemeIcon, Title,
+} from '@mantine/core';
+import {
+  IconAlertTriangle, IconArrowRight, IconBrandGithub, IconChartBar, IconGitCommit, IconHistory, IconListNumbers, IconSparkles, IconTopologyStar3,
+} from '@tabler/icons-react';
 import { getJob, listAnalyses, startAnalysis } from '../api';
 import { formatDate, formatNumber } from '../lib/format';
 
 const EXAMPLES = ['psf/requests', 'pallets/flask', 'pallets/click', 'expressjs/express'];
+
+// What the platform does (shown as four cards under the search box).
+const FEATURES = [
+  { icon: IconTopologyStar3, title: 'Dependency map', text: 'See which file imports which, as an interactive graph.' },
+  { icon: IconChartBar, title: 'Code complexity', text: 'Cyclomatic complexity for every function and file.' },
+  { icon: IconListNumbers, title: 'Refactor priority', text: 'A risk score that ranks the files to look at first.' },
+  { icon: IconSparkles, title: 'Ask the codebase', text: 'Plain-English answers from the code. Coming in Phase 2.', soon: true },
+];
 
 // The job states from the backend, in order (report Fig 5.12).
 const STEPS = [
@@ -31,7 +44,7 @@ const ERROR_TITLES = {
 function ProgressSteps({ job }) {
   const active = Math.max(0, STEPS.findIndex((s) => s.state === job.state));
   return (
-    <Card withBorder padding="lg">
+    <Card padding="lg">
       <Stack gap="md">
         <Stepper active={active} size="sm" allowNextStepsSelect={false}>
           {STEPS.map((s) => (
@@ -47,41 +60,49 @@ function ProgressSteps({ job }) {
   );
 }
 
+function languagesText(byLanguage = {}) {
+  return Object.entries(byLanguage)
+    .filter(([, n]) => n > 0)
+    .map(([lang, n]) => `${formatNumber(n)} ${lang === 'python' ? 'Python' : 'JavaScript'}`)
+    .join(' · ');
+}
+
 function RecentAnalyses({ items, onOpen }) {
   if (items === null) return <Loader size="sm" />;
   if (items.length === 0) {
     return <Text size="sm" c="dimmed">No saved analyses yet. Analyse a repository above and it will appear here.</Text>;
   }
   return (
-    <Table highlightOnHover verticalSpacing="sm">
-      <Table.Thead>
-        <Table.Tr>
-          <Table.Th>Repository</Table.Th>
-          <Table.Th>Commit</Table.Th>
-          <Table.Th ta="right">Code files</Table.Th>
-          <Table.Th ta="right">Functions</Table.Th>
-          <Table.Th>Analysed</Table.Th>
-          <Table.Th />
-        </Table.Tr>
-      </Table.Thead>
-      <Table.Tbody>
-        {items.map((a) => (
-          <Table.Tr key={a.id} style={{ cursor: 'pointer' }} onClick={() => onOpen(a.id)}>
-            <Table.Td>
-              <Group gap="xs">
-                <Text fw={500} size="sm">{a.repo?.owner}/{a.repo?.name}</Text>
-                {a.exclude_tests && <Badge size="xs" variant="light" color="gray">tests skipped</Badge>}
-              </Group>
-            </Table.Td>
-            <Table.Td><Text size="sm" ff="monospace">{a.repo?.commit_sha?.slice(0, 7)}</Text></Table.Td>
-            <Table.Td ta="right">{formatNumber(a.files_analysed)}</Table.Td>
-            <Table.Td ta="right">{formatNumber(a.functions)}</Table.Td>
-            <Table.Td><Text size="sm" c="dimmed">{formatDate(a.created_at)}</Text></Table.Td>
-            <Table.Td ta="right"><Button size="xs" variant="light">Open</Button></Table.Td>
-          </Table.Tr>
-        ))}
-      </Table.Tbody>
-    </Table>
+    <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="md">
+      {items.map((a) => (
+        <Card
+          key={a.id}
+          padding="md"
+          className="app-hover-card"
+          component="button"
+          type="button"
+          onClick={() => onOpen(a.id)}
+          style={{ cursor: 'pointer', textAlign: 'left' }}
+        >
+          <Group gap="xs" wrap="nowrap" mb={6}>
+            <IconBrandGithub size={18} stroke={1.6} style={{ flexShrink: 0 }} />
+            <Text fw={600} truncate>{a.repo?.owner}/{a.repo?.name}</Text>
+          </Group>
+          <Text size="sm">
+            {formatNumber(a.files_analysed)} code files · {formatNumber(a.functions)} functions
+          </Text>
+          <Text size="xs" c="dimmed">{languagesText(a.by_language)}</Text>
+          <Group gap={6} mt="sm" justify="space-between" wrap="nowrap">
+            <Group gap={4} wrap="nowrap">
+              <IconGitCommit size={14} stroke={1.6} />
+              <Text size="xs" ff="monospace" c="dimmed">{a.repo?.commit_sha?.slice(0, 7)}</Text>
+              {a.exclude_tests && <Badge size="xs" variant="light" color="gray" ml={4}>tests skipped</Badge>}
+            </Group>
+            <Text size="xs" c="dimmed">{formatDate(a.created_at)}</Text>
+          </Group>
+        </Card>
+      ))}
+    </SimpleGrid>
   );
 }
 
@@ -141,85 +162,120 @@ export default function HomePage({ onOpen }) {
   const running = Boolean(job);
 
   return (
-    <Container size="md" py="xl">
-      <Stack gap="lg">
-        <div>
-          <Title order={2}>Analyse a GitHub repository</Title>
-          <Text c="dimmed">
-            Paste a link to a public Python or JavaScript repository. We map how its files depend on each other,
-            measure code complexity, and rank the files a new developer should look at first.
-          </Text>
-        </div>
+    <Box style={{ background: 'var(--app-hero-bg)' }}>
+      <Container size="lg" py={48}>
+        <Stack gap="xl">
+          <Stack gap="sm" align="center" ta="center">
+            <Badge variant="light" size="lg" radius="xl" tt="none" fw={600}>
+              Developer onboarding · static analysis
+            </Badge>
+            <Title order={1} fz={{ base: 32, sm: 44 }} lh={1.15}>
+              Understand any codebase{' '}
+              <Text span inherit variant="gradient">in minutes</Text>
+            </Title>
+            <Text c="dimmed" size="lg" maw={680}>
+              Paste a link to a public Python or JavaScript repository. We map how its files depend on each other,
+              measure code complexity, and rank the files a new developer should look at first.
+            </Text>
+          </Stack>
 
-        <Card withBorder padding="lg">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              analyse();
-            }}
-          >
-            <Stack gap="md">
-              <Group align="flex-end" gap="sm" wrap="nowrap">
-                <TextInput
-                  label="Repository link"
-                  placeholder="https://github.com/owner/repository"
-                  value={url}
-                  onChange={(e) => setUrl(e.currentTarget.value)}
-                  disabled={running}
-                  style={{ flex: 1 }}
-                  data-autofocus
-                />
-                <Button type="submit" loading={running} disabled={!url.trim()}>
-                  Analyse
-                </Button>
-              </Group>
-              <Checkbox
-                label="Skip test files"
-                description="Leave out files such as test_*.py or *.test.js"
-                checked={excludeTests}
-                onChange={(e) => setExcludeTests(e.currentTarget.checked)}
-                disabled={running}
-              />
-              <Group gap="xs">
-                <Text size="sm" c="dimmed">Try an example:</Text>
-                {EXAMPLES.map((name) => (
-                  <Button
-                    key={name}
-                    size="compact-sm"
-                    variant="default"
+          <Card padding="xl" shadow="md" maw={860} w="100%" mx="auto">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                analyse();
+              }}
+            >
+              <Stack gap="md">
+                <Group align="flex-end" gap="sm" wrap="nowrap">
+                  <TextInput
+                    label="GitHub repository link"
+                    placeholder="https://github.com/owner/repository"
+                    size="md"
+                    leftSection={<IconBrandGithub size={18} stroke={1.6} />}
+                    value={url}
+                    onChange={(e) => setUrl(e.currentTarget.value)}
                     disabled={running}
-                    onClick={() => {
-                      const link = `https://github.com/${name}`;
-                      setUrl(link);
-                      analyse(link);
-                    }}
-                  >
-                    {name}
+                    style={{ flex: 1 }}
+                    data-autofocus
+                  />
+                  <Button type="submit" size="md" variant="gradient" loading={running} disabled={!url.trim()} rightSection={<IconArrowRight size={18} />}>
+                    Analyse
                   </Button>
-                ))}
-              </Group>
-            </Stack>
-          </form>
-        </Card>
+                </Group>
+                <Group justify="space-between" align="flex-start" gap="md">
+                  <Checkbox
+                    label="Skip test files"
+                    description="Leave out files such as test_*.py or *.test.js"
+                    checked={excludeTests}
+                    onChange={(e) => setExcludeTests(e.currentTarget.checked)}
+                    disabled={running}
+                  />
+                  <Group gap={6}>
+                    <Text size="sm" c="dimmed">Try:</Text>
+                    {EXAMPLES.map((name) => (
+                      <Button
+                        key={name}
+                        size="compact-sm"
+                        variant="light"
+                        radius="xl"
+                        disabled={running}
+                        onClick={() => {
+                          const link = `https://github.com/${name}`;
+                          setUrl(link);
+                          analyse(link);
+                        }}
+                      >
+                        {name}
+                      </Button>
+                    ))}
+                  </Group>
+                </Group>
+              </Stack>
+            </form>
+          </Card>
 
-        {running && <ProgressSteps job={job} />}
+          {(running || error) && (
+            <Box maw={860} w="100%" mx="auto">
+              {running && <ProgressSteps job={job} />}
+              {error && (
+                <Alert
+                  color="red"
+                  variant="light"
+                  radius="lg"
+                  icon={<IconAlertTriangle size={20} />}
+                  title={ERROR_TITLES[error.code] ?? 'Something went wrong'}
+                  withCloseButton
+                  onClose={() => setError(null)}
+                >
+                  {error.message}
+                </Alert>
+              )}
+            </Box>
+          )}
 
-        {error && (
-          <Alert color="red" variant="light" title={ERROR_TITLES[error.code] ?? 'Something went wrong'} withCloseButton onClose={() => setError(null)}>
-            {error.message}
-          </Alert>
-        )}
+          <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="md">
+            {FEATURES.map((f) => (
+              <Card key={f.title} padding="lg" shadow="xs">
+                <ThemeIcon size={40} radius="md" variant={f.soon ? 'default' : 'light'} color="indigo">
+                  <f.icon size={22} stroke={1.7} />
+                </ThemeIcon>
+                <Text fw={600} mt="sm">{f.title}</Text>
+                <Text size="sm" c="dimmed">{f.text}</Text>
+              </Card>
+            ))}
+          </SimpleGrid>
 
-        <Card withBorder padding="lg">
           <Stack gap="sm">
-            <div>
-              <Title order={4}>Recent analyses</Title>
-              <Text size="sm" c="dimmed">Saved on this computer, so they open instantly and also work without internet.</Text>
-            </div>
+            <Group gap="xs">
+              <IconHistory size={20} stroke={1.7} />
+              <Title order={3}>Recent analyses</Title>
+            </Group>
+            <Text size="sm" c="dimmed" mt={-8}>Saved on this computer, so they open instantly and also work without internet.</Text>
             <RecentAnalyses items={recent} onOpen={onOpen} />
           </Stack>
-        </Card>
-      </Stack>
-    </Container>
+        </Stack>
+      </Container>
+    </Box>
   );
 }
