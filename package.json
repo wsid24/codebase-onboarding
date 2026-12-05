@@ -1,0 +1,20 @@
+{
+  "name": "codebase-onboarding",
+  "version": "0.1.0",
+  "description": "Intelligent codebase analysis and developer onboarding platform",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup.js",
+    "dev": "concurrently --names analyzer,backend,frontend --prefix-colors magenta,blue,green \"npm run dev:analyzer\" \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:analyzer": "node scripts/py.js -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload --reload-dir app",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "test": "npm run test:backend && npm run test:analyzer",
+    "test:backend": "npm --prefix backend test",
+    "test:analyzer": "node scripts/py.js -m pytest -q"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

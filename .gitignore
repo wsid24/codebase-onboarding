@@ -1,0 +1,23 @@
+# Dependencies and environments
+node_modules/
+analyzer/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets and local settings
+.env
+
+# Build output
+frontend/dist/
+
+# Cached analyses (generated at runtime; demo copies may be committed later on purpose)
+backend/cache/*
+!backend/cache/.gitkeep
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+
+# College report (contains roll numbers; kept out of the public repo)
+Report.pdf
