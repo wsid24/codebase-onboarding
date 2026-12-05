@@ -119,7 +119,7 @@ We build in **7 small stages**. **Before every stage, I'll ask you a few simple 
 - **What:** three folders. `frontend/` is the website (React + Mantine), `backend/` is the main server (Node.js), and `analyzer/` is the analysis service (Python).
 - **You'll see:** a "System status" page showing both servers as **Running**.
 
-### Stage 1: Getting the code (ingestion), done in Node.js
+### Stage 1: Getting the code (ingestion), done in Node.js ✅ DONE
 - **What:** check that the GitHub link is valid and public, download the project into a temporary folder, throw away junk files, count Python/JS files, and delete the folder at the end.
 - **Safety:** we **never run** the downloaded code; we only read it. Size limits stop huge repos.
 - **You'll see:** a terminal command that takes a GitHub link and prints "found 35 Python files, 0 JS files…".

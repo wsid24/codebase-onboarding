@@ -7,6 +7,7 @@ __pycache__/
 
 # Secrets and local settings
 .env
+.claude/settings.local.json
 
 # Build output
 frontend/dist/

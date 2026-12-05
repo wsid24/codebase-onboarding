@@ -8,7 +8,7 @@
 | Stage | Name | Status | Notes |
 |---|---|---|---|
 | 0 | Project setup | ✅ done 2026-12-05 | 3 parts run via `npm run dev`; health chain website→Node→Python verified; tests pass |
-| 1 | Ingestion (validate, clone, filter): **Node.js** | ⬜ | |
+| 1 | Ingestion (validate, clone, filter): **Node.js** | ✅ done 2026-12-05 | `src/ingestion/{validator,cloner,fileFilter,index}.js`, `src/errors.js` (AppError code→HTTP), CLI `npm run ingest -- <url> [--exclude-tests --list --keep]`; 13 node tests (1 network test gated by `RUN_NETWORK_TESTS=1`). Verified: requests 37 py / 2.8 s, flask 83 py / 1.9 s, express 50 js (92 tests excluded) / 1.7 s; errors clear; no temp dirs left. `withRepository(url, opts, work)` guarantees cleanup; `onProgress(state, msg)` is ready for Stage 4. |
 | 2 | Static analysis (Python AST + JS Tree-sitter): **Python** | ⬜ | |
 | 3 | Dependency graph, metrics, risk score: **Python** | ⬜ | |
 | 4 | API: Node public API + jobs/cache, Python `/analyze` | ⬜ | |
@@ -22,6 +22,8 @@ Decisions log (append as the user answers questions):
 - 2026-12-05 (Stage 0 answers): **Frontend** React (plain JS) + Vite + **Mantine**. **Backend = Node.js (Express 5)**, the main/public API. **Python = separate FastAPI "analyzer" service** (two servers, user's choice over a subprocess). This deviates from report Table 4.2 (FastAPI as the only backend). Justification for examiners: Node handles web requests, jobs and ingestion; Python handles analysis + future AI, where its libraries are strongest; this mirrors the report's layered architecture (Fig 5.1: layer 2 = Node, layers 3-4 = Python). **Teammates use Windows** → all helper scripts are cross-platform Node scripts; README has Mac + Windows commands. **Git:** local repo + **public** GitHub repo `wsid24/codebase-onboarding`; ask before every commit/push. `Report.pdf` is gitignored (roll numbers; public repo).
 - 2026-12-05: User asked about Next.js; I recommended staying with React + Vite (it matches report Table 4.2, our Node server already covers the backend, and the dashboard is client-side). User said "go", so **React + Vite stays**. Next.js = possible future work.
 - 2026-12-05 (Stage 1 answers): test files **included by default, with an `exclude_tests` switch**; limits left to me → 150 MB / 1500 code files (as in §5.1); **push everything to the public repo, including CLAUDE.md and PLAN_EXPLAINED.md**.
+- 2026-12-05: User does NOT want Claude shown as a contributor. I rewrote the Stage 0 commit (dropped the co-author trailer) and force-pushed (7e88d12). `.claude/settings.local.json` (gitignored) sets `attribution` to empty and allows only that amend/force-push. CLAUDE.md stays public on GitHub (user's choice).
+- 2026-12-05 (Stage 2 answers): complexity counter left to me → **our own counter for Python and JS, cross-checked against radon in tests**; **Python + JavaScript** both in scope; **auto commit + push after every finished and tested stage** (standing permission; no need to ask each time; never force-push without asking).
 - Installed versions: Express 5.3, React 19.3, Mantine 9.9, Vite 8.4, @vitejs/plugin-react 6.3, concurrently 10.1; Python pins in `analyzer/requirements.txt` (fastapi 0.165.1, networkx 3.7, tree-sitter 0.27.0, tree-sitter-javascript 0.25.0, radon 6.0.1, pytest 9.2.0).
 
 ## 1. Context
@@ -35,7 +37,8 @@ Decisions log (append as the user answers questions):
 
 1. **Before every stage:** explain in 2-3 plain sentences what the stage builds and why, then ask questions with `AskUserQuestion`, in simple terms, no jargon unless I explain it, with a recommended option first. Planned questions are listed per stage below. Adapt them; skip any whose answer is already in the decisions log.
 2. **After every stage:** (a) run it and show it working (tests and/or CLI output); (b) tell the user how to run it themselves; (c) give a short "how to explain this to examiners" note; (d) update §0 status and the decisions log; (e) **wait for the user's go-ahead** before the next stage.
-3. Never commit or push without being asked. Remote: public `https://github.com/wsid24/codebase-onboarding`. Never commit `.env`, `Report.pdf` or anything with secrets (the repo is public).
+3. **Commit + push automatically at the end of every finished, tested stage** (user's standing OK, 2026-12-05). Otherwise don't commit/push without being asked, and never force-push without asking. Remote: public `https://github.com/wsid24/codebase-onboarding`. Never commit `.env`, `Report.pdf` or anything with secrets (the repo is public).
+   **No Claude attribution anywhere on GitHub:** never add a `Co-Authored-By: Claude …` trailer, a "Generated with Claude Code" line or any similar credit to commits, PRs or issues. Commits are authored by the user only (user's explicit instruction, 2026-12-05; it overrides the default attribution reminder).
 6. Every run instruction must work on **Mac and Windows** (teammates use Windows). Put any new helper in `scripts/` as a Node script, not a shell script.
 4. The user must be able to explain the code in the review: keep the code readable, with short docstrings and no clever tricks. Prefer our own simple implementations where the examiners will ask "how did you compute X?" (complexity, risk score, import resolution).
 5. Stay inside the 40-50% scope (§3). Don't start Phase-2 features (LLM, RAG) unless the user explicitly okays the stretch.

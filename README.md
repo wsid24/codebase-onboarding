@@ -53,6 +53,17 @@ Then open **http://localhost:5173**. Press `Ctrl + C` to stop all three parts.
 npm test
 ```
 
+## Try ingestion from the terminal
+
+Downloads a repository, removes junk files, counts the code files, and deletes the download again:
+
+```bash
+npm run ingest -- https://github.com/psf/requests
+npm run ingest -- https://github.com/expressjs/express --exclude-tests --list
+```
+
+Options: `--exclude-tests` (skip test files), `--list` (print every code file), `--keep` (keep the downloaded folder and print where it is).
+
 ## Running the parts separately (optional)
 
 | Part | Mac / Linux | Windows (PowerShell) |
