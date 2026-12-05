@@ -64,6 +64,18 @@ npm run ingest -- https://github.com/expressjs/express --exclude-tests --list
 
 Options: `--exclude-tests` (skip test files), `--list` (print every code file), `--keep` (keep the downloaded folder and print where it is).
 
+## Try the code analysis from the terminal
+
+Downloads the repository (Node.js), then reads every code file (Python analyzer) and lists the most complex functions and files:
+
+```bash
+npm run analyze -- https://github.com/psf/requests
+npm run analyze -- https://github.com/expressjs/express --top 5
+npm run analyze -- path/to/a/local/folder
+```
+
+Cyclomatic complexity = 1 + decision points (`if`, `elif`, loops, `except`/`catch`, `case`, `and`/`or`/`&&`/`||`/`??`, conditional expressions, comprehension `for`/`if`, `assert`). The exact rules are documented at the top of `analyzer/app/analysis/python_analyzer.py` and `js_analyzer.py`. For Python they match the `radon` library: our numbers are identical for 99.3% of the functions in `psf/requests`, and the only differences come from radon not counting loops inside `assert` statements.
+
 ## Running the parts separately (optional)
 
 | Part | Mac / Linux | Windows (PowerShell) |

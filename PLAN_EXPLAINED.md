@@ -125,7 +125,7 @@ We build in **7 small stages**. **Before every stage, I'll ask you a few simple 
 - **You'll see:** a terminal command that takes a GitHub link and prints "found 35 Python files, 0 JS files…".
 - **Questions:** include test files or skip them? How big a repo should we allow?
 
-### Stage 2: Reading the code (static analysis), done in Python
+### Stage 2: Reading the code (static analysis), done in Python ✅ DONE
 - **What:** for every file, find (a) its imports, (b) its functions, and (c) each function's **cyclomatic complexity**, which roughly means "how many different paths the code can take". More `if`/`for`/`while` means more complex.
 - **How:** Python files are read with Python's built-in `ast` module, which turns code into a tree we can walk through. JavaScript files are read with **Tree-sitter**, which does the same for many languages.
 - **If a file is broken,** we skip it, note it down, and keep going.
