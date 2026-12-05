@@ -66,13 +66,28 @@ Options: `--exclude-tests` (skip test files), `--list` (print every code file), 
 
 ## Try the code analysis from the terminal
 
-Downloads the repository (Node.js), then reads every code file (Python analyzer) and lists the most complex functions and files:
+Downloads the repository (Node.js), then reads every code file (Python analyzer), builds the dependency graph and prints the most complex functions and the refactor-priority (risk) ranking:
 
 ```bash
 npm run analyze -- https://github.com/psf/requests
 npm run analyze -- https://github.com/expressjs/express --top 5
 npm run analyze -- path/to/a/local/folder
+npm run analyze -- https://github.com/psf/requests --complexity sum --weights 0.4,0.2,0.2,0.2
+npm run analyze -- https://github.com/psf/requests --json result.json   # save the full result
 ```
+
+**How the risk score is computed** (report Eq. 5.2): for each file we take four numbers:
+- **C**, complexity: its most complex function by default, or the total with `--complexity sum`;
+- **I**, fan-in: how many project files import it;
+- **O**, fan-out: how many project files it imports;
+- **B**, betweenness centrality: how often it lies on the shortest path between two other files.
+
+Each number is min-max scaled to 0-1 across the repository. Then `risk = w1·C + w2·I + w3·O + w4·B`, with the weights scaled to add up to 1 (default 0.25 each). The code is in `analyzer/app/graph/risk.py`.
+
+**How imports are matched to files:**
+- **Python:** absolute imports are looked up from the repository root, `src/`, and the parent folder of each top-level package. Relative imports (`from . import x`) are resolved from the importing file's package. Standard-library and outside packages are listed separately.
+- **JavaScript:** relative paths (`./x`, `../x`) are tried as written, then with `.js/.jsx/.mjs/.cjs`, then as a folder's `index` file. Bare names (`express`, `@babel/core`, `node:fs`) are outside packages.
+- **Unmatched imports** are counted and shown, not hidden.
 
 Cyclomatic complexity = 1 + decision points (`if`, `elif`, loops, `except`/`catch`, `case`, `and`/`or`/`&&`/`||`/`??`, conditional expressions, comprehension `for`/`if`, `assert`). The exact rules are documented at the top of `analyzer/app/analysis/python_analyzer.py` and `js_analyzer.py`. For Python they match the `radon` library: our numbers are identical for 99.3% of the functions in `psf/requests`, and the only differences come from radon not counting loops inside `assert` statements.
 

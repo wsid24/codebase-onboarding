@@ -6,9 +6,13 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { analyzerDir, venvPython } from './paths.js';
 
+// npm runs scripts from the project root; INIT_CWD is the folder the user typed the command in.
+const userDir = process.env.INIT_CWD || process.cwd();
 const [target, ...extra] = process.argv.slice(2);
+const jsonIndex = extra.indexOf('--json');
+if (jsonIndex !== -1 && extra[jsonIndex + 1]) extra[jsonIndex + 1] = path.resolve(userDir, extra[jsonIndex + 1]);
 if (!target) {
-  console.log('Usage: npm run analyze -- <github-url | folder> [--top 10]');
+  console.log('Usage: npm run analyze -- <github-url | folder> [--top 10] [--complexity max|sum] [--weights 0.25,0.25,0.25,0.25] [--json out.json]');
   process.exit(1);
 }
 if (!existsSync(venvPython)) {
@@ -22,7 +26,7 @@ function runPythonCli(folder, files) {
   if (files) args.push('--manifest', '-');
   return new Promise((resolve) => {
     const child = spawn(venvPython, args, { cwd: analyzerDir, stdio: [files ? 'pipe' : 'ignore', 'inherit', 'inherit'] });
-    if (files) child.stdin.end(JSON.stringify(files.map(({ path: p, language }) => ({ path: p, language }))));
+    if (files) child.stdin.end(JSON.stringify(files.map(({ path: p, language, isTest }) => ({ path: p, language, isTest }))));
     child.on('exit', (code) => resolve(code ?? 1));
   });
 }
@@ -44,7 +48,6 @@ if (/github\.com/i.test(target)) {
     exitCode = 1;
   }
 } else {
-  // npm runs scripts from the project root; INIT_CWD is the folder the user typed the command in.
-  exitCode = await runPythonCli(path.resolve(process.env.INIT_CWD || process.cwd(), target));
+  exitCode = await runPythonCli(path.resolve(userDir, target));
 }
 process.exit(exitCode);

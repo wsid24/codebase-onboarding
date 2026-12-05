@@ -132,7 +132,7 @@ We build in **7 small stages**. **Before every stage, I'll ask you a few simple 
 - **You'll see:** "Top 10 most complicated functions in this repo".
 - **Questions:** write our own complexity counter (easier to explain) or use a ready-made library? Support JavaScript now or only Python?
 
-### Stage 3: The map and the risk score, done in Python
+### Stage 3: The map and the risk score, done in Python ✅ DONE
 - **What:** match every import to the actual file it points to, then build the **dependency graph** with the NetworkX library. For every file we compute 4 numbers:
   - **Complexity**: how complicated its code is
   - **Fan-in**: how many files *use* this file (if it breaks, they all break)
@@ -141,7 +141,14 @@ We build in **7 small stages**. **Before every stage, I'll ask you a few simple 
 - **Risk score:** scale all 4 numbers to 0-1, then take a weighted average. That's exactly Eq. 5.2 in our report. By default each counts 25%, and we can change that.
 - **Bonus:** detect **circular dependencies** (A uses B, B uses A).
 - **You'll see:** a ranked list of the riskiest files in the terminal.
-- **Questions:** measure file complexity as "total of all functions" or "worst function"? Show outside libraries (like `numpy`) on the map or list them separately?
+- **Decided (you said "go, no questions"):**
+  - **File complexity = its worst (most complex) function.** "Total" is still available as a switch. Why: test files have hundreds of tiny functions, so their total looks huge even though each piece is simple. In `psf/requests` the test file's total was 751, while the real core file `utils.py` was 208.
+  - **Equal weights:** 25% each.
+  - **Outside libraries** (like `urllib3`, `pytest`) are listed separately, not drawn on the map. That keeps the map about *this* project's files.
+- **Result on real repos:**
+  - `psf/requests`: 107 links between files, 0 unmatched imports, 1 circular group. Top risk: `models.py`, `utils.py`, `__init__.py`, `sessions.py`, `adapters.py`.
+  - `expressjs/express`: 154 links, 0 unmatched imports. Top: `index.js` (96 files use it), `lib/express.js`, `lib/response.js`.
+- **Try it:** `npm run analyze -- https://github.com/psf/requests`. Add `--complexity sum` or `--weights 0.4,0.2,0.2,0.2` to see the ranking change.
 
 ### Stage 4: The API (connecting all three parts)
 - **What:** the Node.js server gets web addresses the website can call: "start analysing this repo", "how far along are you?", "give me the results". Node.js downloads the repo, hands it to the Python service to analyse, and saves the results to disk (our offline backup).
