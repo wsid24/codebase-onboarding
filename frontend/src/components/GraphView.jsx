@@ -2,10 +2,11 @@
 //   - one box per file, filled by its risk score (light = low, dark red = high)
 //   - an arrow A -> B means "A imports B"
 //   - clicking a file highlights the files it uses (blue) and the files that use it (orange)
-import { memo, useEffect, useMemo } from 'react';
+//   - it opens at a size where the file names can be read (see startView in lib/layout.js)
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { useComputedColorScheme } from '@mantine/core';
 import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
-import { NODE_HEIGHT, NODE_WIDTH, layoutGraph } from '../lib/layout';
+import { FIT_PADDING, MAX_START_ZOOM, NODE_HEIGHT, NODE_WIDTH, layoutGraph, startView } from '../lib/layout';
 import { makeLabeler, riskPoints } from '../lib/format';
 import { PALETTES, riskStep } from '../lib/theme';
 import classes from './GraphView.module.css';
@@ -34,19 +35,25 @@ const FileNode = memo(function FileNode({ data }) {
 
 const nodeTypes = { file: FileNode };
 
-function Flow({ files, edges, scores, selectedPath, onSelect, focus, scheme }) {
+function Flow({ files, edges, scores, selectedPath, onSelect, focus, scheme, canvasRef }) {
   const palette = PALETTES[scheme];
-  const { fitView, setCenter } = useReactFlow();
+  const { setCenter } = useReactFlow();
   const paths = useMemo(() => files.map((f) => f.path), [files]);
 
   // The layout only changes when the visible files change (not on selection or weights).
   const { positions, direction } = useMemo(() => layoutGraph(paths, edges), [paths, edges]);
   const label = useMemo(() => makeLabeler(paths), [paths]);
 
+  // Set the starting view whenever the visible files change.
   useEffect(() => {
-    const frame = requestAnimationFrame(() => fitView({ padding: 0.06, maxZoom: 1.2 }));
+    const frame = requestAnimationFrame(() => {
+      const el = canvasRef.current;
+      if (!el || paths.length === 0) return;
+      const view = startView(positions, edges, { width: el.clientWidth, height: el.clientHeight });
+      setCenter(view.x, view.y, { zoom: view.zoom });
+    });
     return () => cancelAnimationFrame(frame);
-  }, [positions, fitView]);
+  }, [positions, edges, paths, setCenter, canvasRef]);
 
   // Move the view to a file chosen in the search box or the tables.
   useEffect(() => {
@@ -130,12 +137,11 @@ function Flow({ files, edges, scores, selectedPath, onSelect, focus, scheme }) {
       onlyRenderVisibleElements
       minZoom={0.05}
       maxZoom={2}
-      fitView
       forceColorMode={scheme}
       style={{ backgroundColor: palette.canvas }}
     >
       <Background gap={16} color={palette.dots} bgColor={palette.canvas} />
-      <Controls showInteractive={false} />
+      <Controls showInteractive={false} fitViewOptions={{ padding: FIT_PADDING, maxZoom: MAX_START_ZOOM }} />
       <MiniMap
         pannable
         zoomable
@@ -151,10 +157,11 @@ function Flow({ files, edges, scores, selectedPath, onSelect, focus, scheme }) {
 
 export default function GraphView(props) {
   const scheme = useComputedColorScheme('light');
+  const canvasRef = useRef(null);
   return (
-    <div className={classes.canvas}>
+    <div className={classes.canvas} ref={canvasRef}>
       <ReactFlowProvider>
-        <Flow {...props} scheme={scheme} />
+        <Flow {...props} scheme={scheme} canvasRef={canvasRef} />
       </ReactFlowProvider>
     </div>
   );

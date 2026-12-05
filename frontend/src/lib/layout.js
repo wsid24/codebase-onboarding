@@ -36,3 +36,32 @@ export function layoutGraph(paths, edges, canvas = { width: 800, height: 660 }) 
   const zoomToFit = (layout) => Math.min(canvas.width / layout.width, canvas.height / layout.height);
   return zoomToFit(candidates[0]) >= zoomToFit(candidates[1]) ? candidates[0] : candidates[1];
 }
+
+export const READABLE_ZOOM = 0.9; // below this zoom the file names are too small to read
+export const MAX_START_ZOOM = 1.2; // small maps are not blown up beyond this
+export const FIT_PADDING = 0.06; // empty margin around the map when it fits (6% on each side)
+
+/**
+ * The first view of the map, as { x, y, zoom } (x, y = the point to put in the middle).
+ * If the whole map fits at a readable size, show all of it.
+ * Otherwise zoom in on the file with the most links (the hub of the project);
+ * the user can then zoom out, or press the "fit view" button to see everything.
+ */
+export function startView(positions, edges, canvas) {
+  const points = Object.values(positions);
+  const left = Math.min(...points.map((p) => p.x));
+  const top = Math.min(...points.map((p) => p.y));
+  const width = Math.max(...points.map((p) => p.x)) + NODE_WIDTH - left;
+  const height = Math.max(...points.map((p) => p.y)) + NODE_HEIGHT - top;
+  const fitZoom = Math.min(canvas.width / width, canvas.height / height) / (1 + 2 * FIT_PADDING);
+  if (fitZoom >= READABLE_ZOOM) {
+    return { x: left + width / 2, y: top + height / 2, zoom: Math.min(fitZoom, MAX_START_ZOOM) };
+  }
+  const links = {};
+  for (const e of edges) {
+    links[e.source] = (links[e.source] ?? 0) + 1;
+    links[e.target] = (links[e.target] ?? 0) + 1;
+  }
+  const hub = Object.keys(positions).reduce((best, path) => ((links[path] ?? 0) > (links[best] ?? 0) ? path : best));
+  return { x: positions[hub].x + NODE_WIDTH / 2, y: positions[hub].y + NODE_HEIGHT / 2, zoom: READABLE_ZOOM };
+}

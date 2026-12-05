@@ -104,6 +104,7 @@ Cyclomatic complexity = 1 + decision points (`if`, `elif`, loops, `except`/`catc
      - the colour is the risk score (pale = low, dark red = high);
      - click a file to highlight what it uses (blue) and what uses it (orange);
      - use the search box to jump to a file.
+     - it opens zoomed in so file names are readable (on the most connected file if the whole map is too big); scroll to zoom, and the square button at the bottom left shows the whole map.
    - **File details:** the risk score and why, functions with complexity and links to the exact lines on GitHub, imports in and out.
    - **Risk ranking:** a sortable table plus sliders for the four weights of the risk formula; the ranking updates instantly.
    - **Complexity:** the most complex files, how complex the functions are (A-F levels), the most complex functions.

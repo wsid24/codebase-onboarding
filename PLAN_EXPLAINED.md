@@ -170,6 +170,7 @@ We build in **7 small stages**. **Before every stage, I'll ask you a few simple 
   - Test files are hidden at first (one switch shows them), so the map starts with the project's own code.
   - Clicking a file colours what it **uses in blue** and what **uses it in orange**, and fades the rest.
   - The search box finds a file and moves the map to it.
+  - The map opens at a size where the file names can be read. If the whole project fits at that size, you see all of it; if not, it opens on the file with the most links (the "hub" of the project), and the square button at the bottom left shows the whole map.
 - **Checked in the browser** on requests, flask, click and express: no errors; the sliders re-rank live; the "not found" error message shows correctly.
 - **Try it:** `npm run dev`, open http://localhost:5173, click an example (or a saved analysis).
 

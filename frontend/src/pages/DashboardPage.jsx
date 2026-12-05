@@ -205,6 +205,7 @@ export default function DashboardPage({ id, notice, onDismissNotice }) {
                     <Text size="xs" c="dimmed">
                       {mapFiles.length} files · {visibleEdges.length} links
                       {!showTests && testCount > 0 && ` · ${testCount} test files hidden`}. Click a file to see what it uses and what uses it.
+                      Scroll to zoom, drag to move; the square button at the bottom left shows the whole map.
                     </Text>
                   </div>
                 </Group>
