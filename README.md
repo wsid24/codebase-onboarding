@@ -91,6 +91,20 @@ Each number is min-max scaled to 0-1 across the repository. Then `risk = w1·C +
 
 Cyclomatic complexity = 1 + decision points (`if`, `elif`, loops, `except`/`catch`, `case`, `and`/`or`/`&&`/`||`/`??`, conditional expressions, comprehension `for`/`if`, `assert`). The exact rules are documented at the top of `analyzer/app/analysis/python_analyzer.py` and `js_analyzer.py`. For Python they match the `radon` library: our numbers are identical for 99.3% of the functions in `psf/requests`, and the only differences come from radon not counting loops inside `assert` statements.
 
+## The API (Node.js, port 4000)
+
+| Method and path | What it does |
+|---|---|
+| `GET /api/health` | Is the backend running? Is the Python analyzer running? |
+| `POST /api/analyze` with `{"repo_url": "...", "exclude_tests": false}` | Starts an analysis, returns `202 {"job_id": "..."}` |
+| `GET /api/jobs/<job_id>` | Progress: `VALIDATING` → `CLONING` → `ANALYSING` → `READY` (or `ERROR` with a code and message) |
+| `GET /api/analyses` | Saved analyses, newest first |
+| `GET /api/analyses/<analysis_id>` | One full result (files, metrics, risk, graph edges) |
+
+Finished analyses are saved in `backend/cache/` as `owner__repo__<commit>.json`. If the same commit is requested again, the saved result is returned at once. If GitHub cannot be reached, the last saved result of that repository is shown.
+
+The Python analyzer has its own internal API (`POST /analyze`), documented at http://127.0.0.1:8000/docs.
+
 ## Running the parts separately (optional)
 
 | Part | Mac / Linux | Windows (PowerShell) |

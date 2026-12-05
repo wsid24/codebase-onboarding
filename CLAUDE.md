@@ -11,7 +11,7 @@
 | 1 | Ingestion (validate, clone, filter): **Node.js** | ✅ done 2026-12-05 | `src/ingestion/{validator,cloner,fileFilter,index}.js`, `src/errors.js` (AppError code→HTTP), CLI `npm run ingest -- <url> [--exclude-tests --list --keep]`; 13 node tests (1 network test gated by `RUN_NETWORK_TESTS=1`). Verified: requests 37 py / 2.8 s, flask 83 py / 1.9 s, express 50 js (92 tests excluded) / 1.7 s; errors clear; no temp dirs left. `withRepository(url, opts, work)` guarantees cleanup; `onProgress(state, msg)` is ready for Stage 4. |
 | 2 | Static analysis (Python AST + JS Tree-sitter): **Python** | ✅ done 2026-12-05 | `analyzer/app/analysis/{models,python_analyzer,js_analyzer,__init__}.py`, `app/cli.py`, `scripts/analyze.js` (`npm run analyze -- <url or folder>`: Node ingests, then Python analyses the manifest from stdin). 16 pytest tests (hand-computed CC fixtures, radon cross-check, imports of every style, JSX, broken files, path-traversal refusal). Python CC rules = radon's (+1 loop-else, +1 try-else, `with` not counted); **99.3% identical to radon on psf/requests** (the only differences: radon skips loops inside `assert`). File complexity = module-level unit + every function; `complexity_sum/max/avg` are properties. requests: 37 files, 711 funcs, 0.16 s; express: 142 files, 3205 funcs, 0.21 s. Observation for Stage 3: test files dominate `complexity_sum` (many tiny functions) → ask sum vs max, and whether to exclude tests by default in the UI. |
 | 3 | Dependency graph, metrics, risk score: **Python** | ✅ done 2026-12-05 | `analyzer/app/graph/{resolver,builder,metrics,risk}.py` + `app/pipeline.py` (`analyze_repository(repo_root, files, weights, complexity_mode)` → files/edges/cycles/external_deps/skipped_files/risk_config/stats; JSON-ready, this is what Stage 4's `/analyze` returns). CLI: `npm run analyze -- <url> [--complexity max|sum] [--weights a,b,c,d] [--json out]`. 30 pytest tests (fixture edges exact, src-layout, `require('..')` → root index.js, Eq. 5.2 hand-computed, cycles). requests: 107 edges / 0 unresolved / 1 cycle group; top models.py, utils.py, __init__.py, sessions.py. express: 154 edges / 0 unresolved; top index.js (fan-in 96), lib/express.js, lib/response.js. Pipeline ~0.25 s. |
-| 4 | API: Node public API + jobs/cache, Python `/analyze` | ⬜ | |
+| 4 | API: Node public API + jobs/cache, Python `/analyze` | ✅ done 2026-12-05 | Python `POST /analyze` (`app/schemas.py` Pydantic: FileEntry/Weights/AnalyzeOptions/AnalyzeRequest; 400 bad path, 422 bad body). Node: `jobs/{jobStore,resultCache,runAnalysis}.js`, `routes/analyses.js`, `analyzerClient.requestAnalysis`, JSON error handler `{error:{code,message}}`; `createApp({store, cache, run})` for tests. Before cloning, `getRemoteHead` (git ls-remote) → if `owner__repo__sha7` is cached, READY instantly (`from_cache`); if GitHub unreachable (NETWORK_ERROR) and the repo was analysed before, show the latest saved one with a `notice`. Double click reuses the running job. 24 node tests (fake steps) + 3 API pytest tests. E2E: requests new 3.1 s, again 1.0 s (cache); missing repo / non-GitHub URL / analyzer down (ANALYZER_UNAVAILABLE) give clear errors; no cbx_ temp dirs left. |
 | 5 | Dashboard (React + React Flow) | ⬜ | |
 | 6 | Demo prep (test repos, cache, script) | ⬜ | |
 | 7 | STRETCH: ChromaDB indexing + semantic search | ⬜ optional | only if user says go |
@@ -25,6 +25,7 @@ Decisions log (append as the user answers questions):
 - 2026-12-05: User does NOT want Claude shown as a contributor. I rewrote the Stage 0 commit (dropped the co-author trailer) and force-pushed (7e88d12). `.claude/settings.local.json` (gitignored) sets `attribution` to empty and allows only that amend/force-push. CLAUDE.md stays public on GitHub (user's choice).
 - 2026-12-05 (Stage 2 answers): complexity counter left to me → **our own counter for Python and JS, cross-checked against radon in tests**; **Python + JavaScript** both in scope; **auto commit + push after every finished and tested stage** (standing permission; no need to ask each time; never force-push without asking).
 - 2026-12-05 (Stage 3, user said "go, no questions"; my calls): **file complexity for risk = `max` (worst function) by default**, `sum` switchable (test files have huge sums from many tiny functions: requests test_requests.py 751 vs utils.py 208); **equal weights 0.25**; **outside libraries listed separately** (with kind: standard library / built-in / third-party), not graph nodes; unresolved imports are counted and shown, never hidden. Found and fixed during the express check: `require('..')` (repo root) didn't resolve to root `index.js` (96 misses → 0).
+- 2026-12-05: User said **"continue till that targeted 40-50%"** → build Stages 4 and 5 without stopping for questions (use the recommended options), commit + push each stage, report at the end. Stage 4 calls: live progress steps (not a spinner); keep saved analyses on disk; reuse a saved analysis when the commit is unchanged; offline fallback to the latest saved analysis. API naming changed from the draft: `POST /api/analyze` returns `{job_id}` and status is `GET /api/jobs/:id` (the analysis id needs the commit SHA, known only after the GitHub check).
 - Installed versions: Express 5.3, React 19.3, Mantine 9.9, Vite 8.4, @vitejs/plugin-react 6.3, concurrently 10.1; Python pins in `analyzer/requirements.txt` (fastapi 0.165.1, networkx 3.7, tree-sitter 0.27.0, tree-sitter-javascript 0.25.0, radon 6.0.1, pytest 9.2.0).
 
 ## 1. Context
@@ -88,7 +89,9 @@ BE project/
 │   │   ├── ingestion/validator.js    # URL parse/normalise + GitHub API check (Stage 1)
 │   │   ├── ingestion/cloner.js       # shallow clone to temp dir, timeout, cleanup (Stage 1)
 │   │   ├── ingestion/fileFilter.js   # exclusions, binary check, language detection (Stage 1)
-│   │   ├── jobs/jobStore.js          # in-memory status + JSON cache on disk (Stage 4)
+│   │   ├── jobs/jobStore.js          # in-memory job states (Stage 4)
+│   │   ├── jobs/resultCache.js       # saved analyses: backend/cache/<id>.json (Stage 4)
+│   │   ├── jobs/runAnalysis.js       # one job: validate → clone → analyse → save (Stage 4)
 │   │   ├── services/analyzerClient.js  # HTTP calls to the Python analyzer
 │   │   └── cli.js                    # `node src/cli.js <url>`: ingestion summary (Stage 1)
 │   ├── cache/                    # <id>.json cached analyses (demo safety net)
@@ -97,7 +100,7 @@ BE project/
 │   ├── requirements.txt (pinned), pytest.ini
 │   ├── app/
 │   │   ├── main.py               # FastAPI app: /health, /analyze (Stage 4)
-│   │   ├── models.py             # Pydantic schemas
+│   │   ├── schemas.py            # Pydantic request schemas (Stage 4)
 │   │   ├── analysis/python_analyzer.py  # ast: imports, functions, CC (Stage 2)
 │   │   ├── analysis/js_analyzer.py      # tree-sitter: imports, functions, CC (Stage 2)
 │   │   ├── graph/resolver.py     # import string → repo file path (or external) (Stage 3)
@@ -140,37 +143,43 @@ Node equivalents of the spec below: Node's built-in `fetch` (instead of httpx); 
 - **Risk (Eq. 5.2):** min-max normalise C, I, O, B across files (if max == min, use 0). `risk = w1·C' + w2·I' + w3·O' + w4·B'`, weights ≥ 0 and normalised to sum 1. Default 0.25 each, unless the user decides otherwise. Rank descending. The frontend mirrors this formula so the weight sliders recompute live; `risk.py` stays the source of truth (the API also accepts weights).
 
 ### 5.4 API (Stage 4): matches the state machine in Fig 5.12
-**Node public API (:4000):**
-- `GET /api/health` → `{backend, analyzer}` (done in Stage 0)
-- `POST /api/analyze {repo_url, exclude_tests?: bool}` → `202 {analysis_id}`. The job runs as an async function in the Node process (no queue needed); status lives in an in-memory Map.
-- `GET /api/analyses/{id}/status` → `{state: VALIDATING|CLONING|ANALYSING|READY|ERROR, message, error_code?}`. Later phases will add INDEXING and ANSWERING.
-- `GET /api/analyses/{id}` → full `AnalysisResult` once READY.
-- `GET /api/analyses` → list of cached analyses (repo, sha, date): powers the "recent" list and offline demo.
-- Error codes: `INVALID_URL` 400, `REPO_NOT_FOUND_OR_PRIVATE` 404, `REPO_TOO_LARGE` 413, `TOO_MANY_FILES` 413, `CLONE_TIMEOUT` 504, `CLONE_FAILED` 502, `NO_SUPPORTED_FILES` 422.
-- Analysis id = `owner__repo__sha7`. Results are cached to `backend/cache/<id>.json`.
+**Node public API (:4000):** (implemented in Stage 4)
+- `GET /api/health` → `{backend, analyzer}`.
+- `POST /api/analyze {repo_url, exclude_tests?: bool}` → `202 {job_id}`. A wrong link gives 400 at once. The job runs as an async function in the Node process (no queue); jobs live in an in-memory Map (`jobStore.js`). The same repo + options while running → the same job.
+- `GET /api/jobs/:id` → `{id, repo_url, exclude_tests, state: VALIDATING|CLONING|ANALYSING|READY|ERROR, message, analysis_id, from_cache, notice, error: {code, message}|null, created_at, updated_at}`. Later phases add INDEXING and ANSWERING.
+- `GET /api/analyses` → summaries of saved analyses, newest first: `{id, repo, created_at, exclude_tests, files_analysed, functions, by_language}`.
+- `GET /api/analyses/:id` → the full `AnalysisResult` (§5.5).
+- Errors always look like `{error: {code, message}}`: `BAD_REQUEST`/`INVALID_URL` 400, `REPO_NOT_FOUND_OR_PRIVATE`/`JOB_NOT_FOUND`/`ANALYSIS_NOT_FOUND`/`NOT_FOUND` 404, `REPO_TOO_LARGE`/`TOO_MANY_FILES` 413, `NO_SUPPORTED_FILES` 422, `ANALYSIS_FAILED`/`INTERNAL_ERROR` 500, `NETWORK_ERROR`/`CLONE_FAILED` 502, `ANALYZER_UNAVAILABLE` 503, `CLONE_TIMEOUT` 504.
+- Analysis id = `owner__repo__sha7[__no-tests]` (SAFE_ID regex `[A-Za-z0-9._-]+`, so no path traversal). Results are saved to `backend/cache/<id>.json` (write to a temp file, then rename).
 - CORS: allow `FRONTEND_ORIGIN` (default `http://localhost:5173`). In dev, the Vite proxy makes calls same-origin anyway.
 
 **Python internal API (127.0.0.1:8000):**
 - `GET /health` (done in Stage 0)
-- `POST /analyze {repo_path, files: [{path, language}], options: {complexity_mode, weights}}` → `{files, edges, cycles, external_deps, skipped_files, risk_config}`. Node merges this with the repo info and ingestion counts to form `AnalysisResult` (§5.5).
+- `POST /analyze {repo_path, files: [{path, language, isTest}], options: {complexity_mode, weights}}` → `{files, edges, cycles, external_deps, skipped_files, risk_config, stats}`. Node merges this with the repo info and ingestion counts to form `AnalysisResult` (§5.5).
 - If the analyzer is down, Node marks the job `ERROR` with `ANALYZER_UNAVAILABLE` (503), and the UI says "analysis service is not running". Cached analyses still load.
 
-### 5.5 `AnalysisResult` shape
+### 5.5 `AnalysisResult` shape (as built in Stage 4)
 ```json
-{ "id": "", "repo": {"owner":"", "name":"", "url":"", "commit_sha":"", "default_branch":"", "description":"", "stars":0},
-  "created_at": "", "duration_ms": 0,
-  "summary": {"files_scanned":0, "files_excluded":0, "files_analysed":0, "by_language":{"python":0,"javascript":0},
-              "functions":0, "internal_edges":0, "skipped_files":[{"path":"","reason":""}],
-              "external_deps":[{"name":"","count":0}], "cycles":[["a.py","b.py"]]},
-  "risk_config": {"weights":{"complexity":0.25,"fan_in":0.25,"fan_out":0.25,"betweenness":0.25}, "complexity_mode":"sum"},
-  "files": [{"path":"", "language":"", "loc":0, "num_functions":0,
-             "complexity_sum":0, "complexity_max":0, "complexity_avg":0,
+{ "id": "psf__requests__76dfda3",
+  "repo": {"owner":"", "name":"", "url":"", "commit_sha":"", "default_branch":"", "description":"", "stars":0},
+  "created_at": "", "options": {"exclude_tests": false},
+  "timings": {"clone_ms":0, "analysis_ms":0, "total_ms":0},
+  "ingestion": {"total_files":0, "supported_files":0, "by_language":{"python":0,"javascript":0}, "test_files":0,
+                "skipped":{"tooLarge":0,"minified":0,"binary":0,"symlinks":0,"tests":0}, "skipped_dirs":{}, "other_extensions":{}},
+  "stats": {"files_analysed":0, "files_skipped":0, "functions":0, "lines_of_code":0, "internal_edges":0,
+            "unresolved_imports":0, "partial_parse_files":0, "duration_ms":0},
+  "risk_config": {"weights":{"complexity":0.25,"fan_in":0.25,"fan_out":0.25,"betweenness":0.25}, "complexity_mode":"max"},
+  "files": [{"path":"", "language":"", "is_test":false, "loc":0, "num_functions":0, "module_complexity":1,
+             "complexity_sum":0, "complexity_max":0, "complexity_avg":0, "partial_parse":false,
              "fan_in":0, "fan_out":0, "betweenness":0.0,
              "normalized":{"complexity":0,"fan_in":0,"fan_out":0,"betweenness":0},
              "risk_score":0.0, "risk_rank":0,
              "functions":[{"name":"","qualname":"","kind":"","start_line":0,"end_line":0,"complexity":0}],
-             "imports":[{"raw":"","line":0,"resolved_path":null,"external":null}]}],
-  "edges": [{"source":"", "target":"", "statements":[""]}] }
+             "imports":[{"raw":"","line":0,"module":"","status":"internal|external|unresolved","resolved_path":null,"external":null,"external_kind":null}]}],
+  "edges": [{"source":"", "target":"", "statements":[""]}],
+  "cycles": [["a.py","b.py"]],
+  "external_deps": [{"name":"", "kind":"standard library|built-in|third-party", "files":0}],
+  "skipped_files": [{"path":"","reason":""}] }
 ```
 File links in the UI: `https://github.com/{owner}/{repo}/blob/{sha}/{path}#L{start}-L{end}`. That way we don't need to store source code; the clone is deleted.
 

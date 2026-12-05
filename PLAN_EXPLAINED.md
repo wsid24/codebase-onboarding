@@ -150,11 +150,15 @@ We build in **7 small stages**. **Before every stage, I'll ask you a few simple 
   - `expressjs/express`: 154 links, 0 unmatched imports. Top: `index.js` (96 files use it), `lib/express.js`, `lib/response.js`.
 - **Try it:** `npm run analyze -- https://github.com/psf/requests`. Add `--complexity sum` or `--weights 0.4,0.2,0.2,0.2` to see the ranking change.
 
-### Stage 4: The API (connecting all three parts)
+### Stage 4: The API (connecting all three parts) ✅ DONE
 - **What:** the Node.js server gets web addresses the website can call: "start analysing this repo", "how far along are you?", "give me the results". Node.js downloads the repo, hands it to the Python service to analyse, and saves the results to disk (our offline backup).
 - **The steps (Checking → Downloading → Analysing → Ready / Error)** match the state machine diagram in our report (Fig 5.12).
-- **You'll see:** an auto-generated documentation page for the Python service at `/docs`, which is nice to show examiners.
-- **Questions:** show live progress steps or just a loading spinner?
+- **You'll see:** an auto-generated documentation page for the Python service at http://127.0.0.1:8000/docs, which is nice to show examiners.
+- **Decided (you said "continue"):** live progress steps; every finished analysis is saved on disk.
+- **Two extras that make the demo safe:**
+  - **Same version = instant.** Before downloading, we ask GitHub for the latest commit id. If we already analysed exactly that version, the saved result opens at once: about 1 second instead of 3 or more.
+  - **No internet = still works.** If GitHub can't be reached but we analysed that repo before, the saved result is shown with a short note.
+- **Errors are clear:** wrong link, missing or private repo, repo too big, and "the analysis service is not running" each have their own message.
 
 ### Stage 5: The dashboard (what everyone sees)
 - **What:** the full website: link input, progress steps, summary cards, interactive map (React Flow), file details panel, risk table, complexity charts, weight sliders, and the greyed-out chat box.

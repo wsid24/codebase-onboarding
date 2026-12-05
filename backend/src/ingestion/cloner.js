@@ -34,17 +34,27 @@ function gitError(err) {
   return new AppError('CLONE_FAILED', 'Downloading the repository failed. Please try again.');
 }
 
-/** Checks that a public repository exists, using git itself (fallback when the GitHub API is rate-limited). */
-export async function isReachableWithGit(url) {
+/**
+ * Returns the id (SHA) of the latest commit, without downloading the repository.
+ * Used to check whether we already have a saved analysis of exactly this version.
+ */
+export async function getRemoteHead(url) {
   try {
-    await execFileAsync('git', [...NO_CREDENTIALS, 'ls-remote', '--exit-code', url, 'HEAD'], {
+    const { stdout } = await execFileAsync('git', [...NO_CREDENTIALS, 'ls-remote', '--exit-code', url, 'HEAD'], {
       env: GIT_ENV,
       timeout: 20_000,
     });
-    return true;
+    return stdout.trim().split(/\s+/)[0];
   } catch (err) {
+    if (err.killed) throw new AppError('NETWORK_ERROR', 'GitHub did not answer in time. Please check the internet connection.');
     throw gitError(err);
   }
+}
+
+/** Checks that a public repository exists, using git itself (fallback when the GitHub API is rate-limited). */
+export async function isReachableWithGit(url) {
+  await getRemoteHead(url);
+  return true;
 }
 
 /**

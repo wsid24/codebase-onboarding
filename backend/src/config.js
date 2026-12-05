@@ -16,6 +16,10 @@ export const config = {
   frontendOrigin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
   githubToken: process.env.GITHUB_TOKEN || '',
 
+  // Finished analyses are saved here as JSON files (instant reload + offline demo).
+  cacheDir: process.env.CACHE_DIR || fileURLToPath(new URL('../cache', import.meta.url)),
+  analyzerTimeoutS: number(process.env.ANALYZER_TIMEOUT_S, 300),
+
   // Limits that protect the server from very large repositories (report risk R5).
   limits: {
     maxRepoSizeMb: number(process.env.MAX_REPO_SIZE_MB, 150),
