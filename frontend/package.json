@@ -6,13 +6,18 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test"
   },
   "dependencies": {
+    "@dagrejs/dagre": "^3.1.4",
+    "@mantine/charts": "^9.9.0",
     "@mantine/core": "^9.9.0",
     "@mantine/hooks": "^9.9.0",
+    "@xyflow/react": "^13.0.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.1",

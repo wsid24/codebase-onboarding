@@ -101,7 +101,7 @@ The remaining half is the **AI part**: the core research contribution and the he
 1. Open the website and paste a GitHub link (for example, the `requests` Python library).
 2. Watch live steps: **Checking link → Downloading → Analysing → Ready** (a few seconds).
 3. The dashboard opens: total files, functions, dependencies, languages.
-4. A **colourful map** of the project: red dots = risky files, green = safe.
+4. A **map** of the project: each box is a file, arrows show which file uses which; dark red boxes are the risky files, pale ones are low risk.
 5. Click a file to see its details: how many files use it, how many it uses, its functions and their complexity, and a link to the exact lines on GitHub.
 6. Open the **risk ranking table** to see the top files to look at first.
 7. Move the **weight sliders** (for example, "care more about complexity") and the ranking changes live. This shows our risk formula (Eq. 5.2 in the report) working.
@@ -160,11 +160,18 @@ We build in **7 small stages**. **Before every stage, I'll ask you a few simple 
   - **No internet = still works.** If GitHub can't be reached but we analysed that repo before, the saved result is shown with a short note.
 - **Errors are clear:** wrong link, missing or private repo, repo too big, and "the analysis service is not running" each have their own message.
 
-### Stage 5: The dashboard (what everyone sees)
+### Stage 5: The dashboard (what everyone sees) ✅ DONE
 - **What:** the full website: link input, progress steps, summary cards, interactive map (React Flow), file details panel, risk table, complexity charts, weight sliders, and the greyed-out chat box.
-- **Look and feel: very standard and clean.** A light background, simple cards, one main colour for buttons, normal fonts and clear labels. No flashy gradients or animations. Colour is used only to show risk (green → orange → red), so it always means something. Standard parts (tabs, tables, sliders) come from one ready-made UI kit, so everything looks consistent and professional.
-- **You'll see:** the complete demo from section 3, working in your browser.
-- **Questions:** layout preference? Which view matters most if we're short on time?
+- **Look and feel: very standard and clean.** A light background, simple cards, one main colour for buttons, normal fonts and clear labels. No flashy gradients or animations. Standard parts (tabs, tables, sliders) come from one ready-made UI kit (Mantine), so everything looks consistent and professional.
+- **Risk colours:** pale pink = low risk, dark red = high risk, in 5 steps (0-20, 20-40, 40-60, 60-80, 80-100). One colour that gets darker is easy to read for everyone, including colour-blind people (about 1 in 12 men), which a green-to-red scale is not. Colour is used only to show risk, so it always means something.
+- **Layout (my call, since you said "continue"):** map on the left, a side panel on the right with 4 tabs (File details, Risk ranking, Complexity, Project), the chat placeholder at the bottom.
+- **Map details:**
+  - The map picks top-to-bottom or left-to-right by itself, whichever fits the screen better.
+  - Test files are hidden at first (one switch shows them), so the map starts with the project's own code.
+  - Clicking a file colours what it **uses in blue** and what **uses it in orange**, and fades the rest.
+  - The search box finds a file and moves the map to it.
+- **Checked in the browser** on requests, flask, click and express: no errors; the sliders re-rank live; the "not found" error message shows correctly.
+- **Try it:** `npm run dev`, open http://localhost:5173, click an example (or a saved analysis).
 
 ### Stage 6: Demo preparation
 - **What:** test on 3-5 real repos, fix any problems, save the results for offline use, and write a **demo script** (who says what, in what order). We'll also list the screenshots needed for the PPT and measure speed ("a 50-file repo takes X seconds").

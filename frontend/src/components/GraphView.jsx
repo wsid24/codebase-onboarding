@@ -1,0 +1,155 @@
+// The interactive dependency map (React Flow).
+//   - one box per file, filled by its risk score (light = low, dark red = high)
+//   - an arrow A -> B means "A imports B"
+//   - clicking a file highlights the files it uses (blue) and the files that use it (orange)
+import { memo, useEffect, useMemo } from 'react';
+import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
+import { NODE_HEIGHT, NODE_WIDTH, layoutGraph } from '../lib/layout';
+import { USED_BY_COLOR, USES_COLOR, makeLabeler, riskPoints, riskStep } from '../lib/format';
+import classes from './GraphView.module.css';
+
+const FileNode = memo(function FileNode({ data }) {
+  return (
+    <div
+      className={classes.node}
+      title={data.title}
+      style={{
+        width: NODE_WIDTH,
+        height: NODE_HEIGHT,
+        background: data.fill,
+        color: data.text,
+        borderColor: data.border,
+        borderWidth: data.borderWidth,
+        opacity: data.dimmed ? 0.2 : 1,
+      }}
+    >
+      <Handle type="target" position={data.vertical ? Position.Top : Position.Left} isConnectable={false} className={classes.handle} />
+      <span className={classes.label}>{data.label}</span>
+      <Handle type="source" position={data.vertical ? Position.Bottom : Position.Right} isConnectable={false} className={classes.handle} />
+    </div>
+  );
+});
+
+const nodeTypes = { file: FileNode };
+const EDGE_GREY = '#b4b4b4';
+
+function Flow({ files, edges, scores, selectedPath, onSelect, focus }) {
+  const { fitView, setCenter } = useReactFlow();
+  const paths = useMemo(() => files.map((f) => f.path), [files]);
+
+  // The layout only changes when the visible files change (not on selection or weights).
+  const { positions, direction } = useMemo(() => layoutGraph(paths, edges), [paths, edges]);
+  const label = useMemo(() => makeLabeler(paths), [paths]);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => fitView({ padding: 0.06, maxZoom: 1.2 }));
+    return () => cancelAnimationFrame(frame);
+  }, [positions, fitView]);
+
+  // Move the view to a file chosen in the search box or the tables.
+  useEffect(() => {
+    const pos = focus && positions[focus.path];
+    if (pos) setCenter(pos.x + NODE_WIDTH / 2, pos.y + NODE_HEIGHT / 2, { zoom: 1.1, duration: 300 });
+  }, [focus, positions, setCenter]);
+
+  const { uses, usedBy } = useMemo(() => {
+    const out = new Set();
+    const into = new Set();
+    for (const e of edges) {
+      if (e.source === selectedPath) out.add(e.target);
+      if (e.target === selectedPath) into.add(e.source);
+    }
+    return { uses: out, usedBy: into };
+  }, [edges, selectedPath]);
+
+  const nodes = useMemo(
+    () =>
+      files.map((file) => {
+        const score = scores.get(file.path)?.risk_score ?? 0;
+        const step = riskStep(score);
+        let border = 'rgba(11, 11, 11, 0.28)';
+        let borderWidth = 1;
+        if (file.path === selectedPath) [border, borderWidth] = ['#191919', 3];
+        else if (uses.has(file.path)) [border, borderWidth] = [USES_COLOR, 3];
+        else if (usedBy.has(file.path)) [border, borderWidth] = [USED_BY_COLOR, 3];
+        const related = file.path === selectedPath || uses.has(file.path) || usedBy.has(file.path);
+        return {
+          id: file.path,
+          type: 'file',
+          position: positions[file.path],
+          data: {
+            label: label(file.path),
+            vertical: direction === 'TB',
+            title: `${file.path}\nRisk ${riskPoints(score)} / 100 · used by ${file.fan_in} · uses ${file.fan_out}`,
+            fill: step.fill,
+            text: step.text,
+            border,
+            borderWidth,
+            dimmed: Boolean(selectedPath) && !related,
+          },
+        };
+      }),
+    [files, scores, positions, direction, label, selectedPath, uses, usedBy],
+  );
+
+  const flowEdges = useMemo(
+    () =>
+      edges.map((e) => {
+        let color = EDGE_GREY;
+        let width = 1;
+        let opacity = 1;
+        if (selectedPath) {
+          if (e.source === selectedPath) [color, width] = [USES_COLOR, 2];
+          else if (e.target === selectedPath) [color, width] = [USED_BY_COLOR, 2];
+          else opacity = 0.1;
+        }
+        return {
+          id: `${e.source}->${e.target}`,
+          source: e.source,
+          target: e.target,
+          style: { stroke: color, strokeWidth: width, opacity },
+          markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
+          zIndex: width > 1 ? 1 : 0,
+        };
+      }),
+    [edges, selectedPath],
+  );
+
+  return (
+    <ReactFlow
+      nodes={nodes}
+      edges={flowEdges}
+      nodeTypes={nodeTypes}
+      onNodeClick={(_, node) => onSelect(node.id === selectedPath ? null : node.id)}
+      onPaneClick={() => onSelect(null)}
+      nodesDraggable={false}
+      nodesConnectable={false}
+      elementsSelectable={false}
+      onlyRenderVisibleElements
+      minZoom={0.05}
+      maxZoom={2}
+      fitView
+    >
+      <Background gap={16} color="#e7e7e7" />
+      <Controls showInteractive={false} />
+      <MiniMap
+        pannable
+        zoomable
+        style={{ width: 150, height: 100 }}
+        nodeColor={(n) => n.data.fill}
+        nodeStrokeColor="#9a9a9a"
+        maskColor="rgba(240, 240, 240, 0.6)"
+      />
+    </ReactFlow>
+  );
+}
+
+export default function GraphView(props) {
+  return (
+    <div className={classes.canvas}>
+      <ReactFlowProvider>
+        <Flow {...props} />
+      </ReactFlowProvider>
+    </div>
+  );
+}

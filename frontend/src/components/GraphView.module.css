@@ -1,0 +1,37 @@
+.canvas {
+  height: 660px;
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: var(--mantine-radius-md);
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.node {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border-style: solid;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+/* Long file names wrap onto a second line; anything longer is cut with "...". */
+.label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* Connection points are needed by React Flow for the arrows, but are not shown. */
+.handle {
+  opacity: 0;
+  pointer-events: none;
+}

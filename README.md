@@ -53,6 +53,8 @@ Then open **http://localhost:5173**. Press `Ctrl + C` to stop all three parts.
 npm test
 ```
 
+Runs the Node.js backend tests, the Python analyzer tests (pytest) and the frontend risk-formula tests.
+
 ## Try ingestion from the terminal
 
 Downloads a repository, removes junk files, counts the code files, and deletes the download again:
@@ -91,6 +93,23 @@ Each number is min-max scaled to 0-1 across the repository. Then `risk = w1·C +
 
 Cyclomatic complexity = 1 + decision points (`if`, `elif`, loops, `except`/`catch`, `case`, `and`/`or`/`&&`/`||`/`??`, conditional expressions, comprehension `for`/`if`, `assert`). The exact rules are documented at the top of `analyzer/app/analysis/python_analyzer.py` and `js_analyzer.py`. For Python they match the `radon` library: our numbers are identical for 99.3% of the functions in `psf/requests`, and the only differences come from radon not counting loops inside `assert` statements.
 
+## Using the website
+
+1. Run `npm run dev` and open http://localhost:5173.
+2. Paste a GitHub link (or click an example) and press **Analyse**. The steps Check link → Download → Analyse → Ready show live progress.
+3. The dashboard shows:
+   - **Summary cards:** files, functions, lines, dependencies, circular groups, skipped files.
+   - **Dependency map:**
+     - each box is a file; an arrow A → B means A imports B;
+     - the colour is the risk score (pale = low, dark red = high);
+     - click a file to highlight what it uses (blue) and what uses it (orange);
+     - use the search box to jump to a file.
+   - **File details:** the risk score and why, functions with complexity and links to the exact lines on GitHub, imports in and out.
+   - **Risk ranking:** a sortable table plus sliders for the four weights of the risk formula; the ranking updates instantly.
+   - **Complexity:** the most complex files, how complex the functions are (A-F levels), the most complex functions.
+   - **Project:** what was scanned, circular dependency groups, outside packages, files that could not be read.
+4. **Recent analyses** on the start page open saved results instantly, also without internet.
+
 ## The API (Node.js, port 4000)
 
 | Method and path | What it does |
@@ -120,6 +139,6 @@ The analyzer's auto-generated API docs are at http://127.0.0.1:8000/docs.
 ```
 backend/     Node.js + Express API (ingestion, jobs, results)
 analyzer/    Python + FastAPI analysis service (parsing, graph, metrics, risk)
-frontend/    React + Vite + Mantine website
-scripts/     Cross-platform helper scripts (setup, run Python)
+frontend/    React + Vite + Mantine website (React Flow map, dagre layout, Mantine charts)
+scripts/     Cross-platform helper scripts (setup, run Python, analyse from the terminal)
 ```

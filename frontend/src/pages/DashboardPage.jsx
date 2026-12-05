@@ -1,0 +1,228 @@
+// Dashboard of one analysis: summary numbers, the dependency map, and a side panel with
+// file details, the risk ranking (with live weight sliders), complexity charts and project facts.
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, Anchor, Autocomplete, Badge, Button, Card, Container, Grid, Group, Loader, Stack, Switch, Tabs, Text, Title } from '@mantine/core';
+import { getAnalysis } from '../api';
+import { scoreFiles } from '../lib/risk';
+import { RISK_STEPS, USED_BY_COLOR, USES_COLOR, formatDate, formatNumber } from '../lib/format';
+import SummaryCards from '../components/SummaryCards';
+import GraphView from '../components/GraphView';
+import FileDetails from '../components/FileDetails';
+import RiskPanel from '../components/RiskPanel';
+import ComplexityCharts from '../components/ComplexityCharts';
+import ProjectInfo from '../components/ProjectInfo';
+import ChatPlaceholder from '../components/ChatPlaceholder';
+
+function Legend({ selected }) {
+  const swatch = (color) => ({ width: 14, height: 14, borderRadius: 3, background: color, border: '1px solid rgba(11,11,11,0.2)' });
+  const line = (color) => ({ display: 'inline-block', width: 16, height: 2, background: color, verticalAlign: 'middle' });
+  return (
+    <Group gap="lg" mt="xs">
+      <Group gap={6}>
+        <Text size="xs" c="dimmed">Risk</Text>
+        {RISK_STEPS.map((s) => (
+          <Group key={s.min} gap={4}>
+            <span style={swatch(s.fill)} />
+            <Text size="xs" c="dimmed">{s.min}-{s.max}</Text>
+          </Group>
+        ))}
+      </Group>
+      <Text size="xs" c="dimmed">Arrow A → B: A imports B</Text>
+      {selected && (
+        <Group gap="md">
+          <Group gap={6}><span style={line(USES_COLOR)} /><Text size="xs" c="dimmed">uses (imports)</Text></Group>
+          <Group gap={6}><span style={line(USED_BY_COLOR)} /><Text size="xs" c="dimmed">used by</Text></Group>
+        </Group>
+      )}
+    </Group>
+  );
+}
+
+export default function DashboardPage({ id, notice, onDismissNotice }) {
+  const [analysis, setAnalysis] = useState(null);
+  const [error, setError] = useState(null);
+
+  const [weights, setWeights] = useState(null);
+  const [complexityMode, setComplexityMode] = useState('max');
+  const [showTests, setShowTests] = useState(false); // start with the project's own code
+  const [hideIsolated, setHideIsolated] = useState(true);
+  const [selectedPath, setSelectedPath] = useState(null);
+  const [focus, setFocus] = useState(null); // { path } to move the map to
+  const [tab, setTab] = useState('ranking');
+  const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    getAnalysis(id)
+      .then((result) => {
+        setAnalysis(result);
+        setWeights(result.risk_config.weights);
+        setComplexityMode(result.risk_config.complexity_mode);
+      })
+      .catch((err) => setError(err));
+  }, [id]);
+
+  // Risk scores with the current slider weights (recomputed instantly in the browser).
+  const scores = useMemo(
+    () => (analysis && weights ? scoreFiles(analysis.files, weights, complexityMode) : null),
+    [analysis, weights, complexityMode],
+  );
+
+  // The filters scope everything below them: the map, the ranking and the charts.
+  const files = useMemo(() => (analysis ? analysis.files.filter((f) => showTests || !f.is_test) : []), [analysis, showTests]);
+  const visibleEdges = useMemo(() => {
+    if (!analysis) return [];
+    const visible = new Set(files.map((f) => f.path));
+    return analysis.edges.filter((e) => visible.has(e.source) && visible.has(e.target));
+  }, [analysis, files]);
+  const mapFiles = useMemo(() => {
+    if (!hideIsolated) return files;
+    const linked = new Set(visibleEdges.flatMap((e) => [e.source, e.target]));
+    return files.filter((f) => linked.has(f.path));
+  }, [files, visibleEdges, hideIsolated]);
+
+  const select = useCallback((path, moveMap = false) => {
+    setSelectedPath(path);
+    if (path) setTab('details');
+    if (path && moveMap) setFocus({ path });
+  }, []);
+
+  if (error) {
+    return (
+      <Container size="sm" py="xl">
+        <Alert color="red" variant="light" title="Could not open this analysis">
+          {error.message} <Anchor href="#/">Back to the start page</Anchor>
+        </Alert>
+      </Container>
+    );
+  }
+  if (!analysis || !scores) {
+    return (
+      <Group justify="center" py={80}>
+        <Loader />
+        <Text c="dimmed">Loading the analysis...</Text>
+      </Group>
+    );
+  }
+
+  const { repo } = analysis;
+  const testCount = analysis.files.filter((f) => f.is_test).length;
+  const selectedFile = analysis.files.find((f) => f.path === selectedPath) ?? null;
+
+  return (
+    <Container fluid px="lg" py="lg" maw={1640}>
+      <Stack gap="md">
+        <Group justify="space-between" align="flex-start" wrap="nowrap">
+          <div>
+            <Group gap="xs">
+              <Title order={2}>
+                <Anchor href={repo.url} target="_blank" rel="noreferrer" c="dark" inherit>
+                  {repo.owner}/{repo.name}
+                </Anchor>
+              </Title>
+              {analysis.options?.exclude_tests && <Badge variant="light" color="gray" tt="none">test files skipped</Badge>}
+            </Group>
+            {repo.description && <Text c="dimmed">{repo.description}</Text>}
+            <Text size="sm" c="dimmed">
+              Commit <Text span ff="monospace" inherit>{repo.commit_sha.slice(0, 7)}</Text>
+              {repo.default_branch && ` on ${repo.default_branch}`}
+              {repo.stars != null && ` · ${formatNumber(repo.stars)} stars`} · analysed {formatDate(analysis.created_at)}
+            </Text>
+          </div>
+          <Button component="a" href="#/" variant="default">Analyse another repository</Button>
+        </Group>
+
+        {notice && (
+          <Alert color="blue" variant="light" withCloseButton onClose={onDismissNotice}>
+            {notice}
+          </Alert>
+        )}
+
+        <SummaryCards analysis={analysis} />
+
+        <Group gap="lg">
+          <Autocomplete
+            placeholder="Find a file..."
+            aria-label="Find a file"
+            data={files.map((f) => f.path)}
+            limit={12}
+            value={search}
+            onChange={setSearch}
+            onOptionSubmit={(path) => {
+              select(path, true);
+              setSearch('');
+            }}
+            w={340}
+          />
+          <Switch label="Show test files" checked={showTests} onChange={(e) => setShowTests(e.currentTarget.checked)} />
+        </Group>
+
+        <Grid gutter="md">
+          <Grid.Col span={{ base: 12, lg: 7 }}>
+            <Card withBorder padding="md">
+              <Group justify="space-between" mb="sm">
+                <div>
+                  <Text fw={600}>Dependency map</Text>
+                  <Text size="xs" c="dimmed">
+                    {mapFiles.length} files · {visibleEdges.length} links
+                    {!showTests && testCount > 0 && ` · ${testCount} test files hidden`}. Click a file to see what it uses and what uses it.
+                  </Text>
+                </div>
+                <Switch size="sm" label="Hide files with no links" checked={hideIsolated} onChange={(e) => setHideIsolated(e.currentTarget.checked)} />
+              </Group>
+              {mapFiles.length > 0 ? (
+                <GraphView files={mapFiles} edges={visibleEdges} scores={scores} selectedPath={selectedPath} onSelect={select} focus={focus} />
+              ) : (
+                <Text size="sm" c="dimmed" py="xl" ta="center">No links between files to draw. Turn off "Hide files with no links" to see every file.</Text>
+              )}
+              <Legend selected={Boolean(selectedPath)} />
+            </Card>
+          </Grid.Col>
+
+          <Grid.Col span={{ base: 12, lg: 5 }}>
+            <Card withBorder padding="md">
+              <Tabs value={tab} onChange={setTab} keepMounted={false}>
+                <Tabs.List>
+                  <Tabs.Tab value="details">File details</Tabs.Tab>
+                  <Tabs.Tab value="ranking">Risk ranking</Tabs.Tab>
+                  <Tabs.Tab value="complexity">Complexity</Tabs.Tab>
+                  <Tabs.Tab value="project">Project</Tabs.Tab>
+                </Tabs.List>
+                <Tabs.Panel value="details">
+                  <FileDetails
+                    file={selectedFile}
+                    analysis={analysis}
+                    score={selectedFile ? scores.get(selectedFile.path) : null}
+                    weights={weights}
+                    complexityMode={complexityMode}
+                    onSelect={select}
+                    totalFiles={analysis.files.length}
+                  />
+                </Tabs.Panel>
+                <Tabs.Panel value="ranking">
+                  <RiskPanel
+                    files={files}
+                    scores={scores}
+                    selectedPath={selectedPath}
+                    onSelect={select}
+                    weights={weights}
+                    onWeightsChange={setWeights}
+                    complexityMode={complexityMode}
+                    onComplexityModeChange={setComplexityMode}
+                  />
+                </Tabs.Panel>
+                <Tabs.Panel value="complexity">
+                  <ComplexityCharts analysis={analysis} files={files} complexityMode={complexityMode} onSelect={select} />
+                </Tabs.Panel>
+                <Tabs.Panel value="project">
+                  <ProjectInfo analysis={analysis} onSelect={select} />
+                </Tabs.Panel>
+              </Tabs>
+            </Card>
+          </Grid.Col>
+        </Grid>
+
+        <ChatPlaceholder />
+      </Stack>
+    </Container>
+  );
+}

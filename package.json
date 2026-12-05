@@ -10,9 +10,10 @@
     "dev:analyzer": "node scripts/py.js -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload --reload-dir app",
     "dev:backend": "npm --prefix backend run dev",
     "dev:frontend": "npm --prefix frontend run dev",
-    "test": "npm run test:backend && npm run test:analyzer",
+    "test": "npm run test:backend && npm run test:analyzer && npm run test:frontend",
     "test:backend": "npm --prefix backend test",
     "test:analyzer": "node scripts/py.js -m pytest -q",
+    "test:frontend": "npm --prefix frontend test",
     "ingest": "node backend/src/cli.js",
     "analyze": "node scripts/analyze.js"
   },
